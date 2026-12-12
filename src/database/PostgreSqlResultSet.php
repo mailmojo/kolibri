@@ -11,6 +11,12 @@ class PostgreSqlResultSet extends ResultSetArray {
 	private $numRows;
 
 	/**
+	 * Caches the PostgreSQL type name of each column by column name, after the first conversion.
+	 * @var array
+	 */
+	private $columnTypes;
+
+	/**
 	 * Creates a new result set backed by the supplied PostgreSQL result resource.
 	 * 
 	 * @param result $result Result resource.
@@ -70,16 +76,43 @@ class PostgreSqlResultSet extends ResultSetArray {
 
 	/**
 	 * Converts the supplied value, as returned from the database, to a PHP data type. Specifically,
-	 * textual boolean values are converted to true PHP boolean values.
-	 * 
-	 * @param mixed $value Value as returned from the database.
-	 * @return mixed       The value converted.
+	 * values of boolean columns ('t' or 'f' from PostgreSQL) are converted to true PHP booleans.
+	 *
+	 * The conversion is decided by the type PostgreSQL reports for the column, never by the value
+	 * alone. A text column holding the string 't' or 'f' is returned as is. When no column is
+	 * supplied, or it is not part of this result, the type is unknown and the value is returned
+	 * unconverted.
+	 *
+	 * @param mixed $value   Value as returned from the database.
+	 * @param string $column Name of the column the value was read from.
+	 * @return mixed         The value converted.
 	 */
-	public function convertType ($value) {
-		if ($value == 't' || $value == 'f') {
-			return $value == 't' ? true : false;
+	public function convertType ($value, $column = null) {
+		if (($value === 't' || $value === 'f') && $this->getColumnType($column) === 'bool') {
+			return $value === 't';
 		}
 		return $value;
+	}
+
+	/**
+	 * Returns the PostgreSQL type name of a column in this result set.
+	 *
+	 * Column types are looked up once and cached. If several columns share the same name (e.g. in
+	 * joins), the last one wins, matching which value <code>pg_fetch_assoc()</code> keeps in a row.
+	 *
+	 * @param string $column Name of the column.
+	 * @return string        The type name (e.g. 'bool', 'text', 'int4'), or <code>NULL</code> if the
+	 *                       result has no such column.
+	 */
+	private function getColumnType ($column) {
+		if ($this->columnTypes === null) {
+			$this->columnTypes = array();
+			$numFields = pg_num_fields($this->result);
+			for ($i = 0; $i < $numFields; $i++) {
+				$this->columnTypes[pg_field_name($this->result, $i)] = pg_field_type($this->result, $i);
+			}
+		}
+		return $this->columnTypes[$column] ?? null;
 	}
 }
 ?>

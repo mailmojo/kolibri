@@ -30,11 +30,14 @@ interface ResultSet extends Iterator {
 	public function lastInsertId ();
 
 	/**
-	 * Converts the supplied value, as returned from the database, to a PHP data type.
+	 * Converts the supplied value, as returned from the database, to a PHP data type. The column
+	 * the value belongs to decides the conversion, so values are never converted based on their
+	 * textual content alone.
 	 *
-	 * @param mixed $value Value as returned from the database.
-	 * @return mixed       The value converted to a matching PHP data type.
+	 * @param mixed $value   Value as returned from the database.
+	 * @param string $column Name of the column the value was read from.
+	 * @return mixed         The value converted to a matching PHP data type.
 	 */
-	public function convertType ($value);
+	public function convertType ($value, $column = null);
 }
 ?>
