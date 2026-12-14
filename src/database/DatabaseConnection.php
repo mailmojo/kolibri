@@ -124,7 +124,10 @@ abstract class DatabaseConnection {
 		$result = $this->query($query, $params);
 		if ($result->valid()) {
 			$row = $result->current();
-			return $result->convertType(!$column ? current($row) : $row[$column]);
+			if (!$column) {
+				$column = key($row);
+			}
+			return $result->convertType($row[$column], $column);
 		}
 		return null;
 	}

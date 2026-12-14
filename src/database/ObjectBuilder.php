@@ -292,7 +292,7 @@ class ObjectBuilder {
 		foreach ($row as $column => $value) {
 			if ($value !== null && property_exists($object, $column)) {
 				// Convert the data type as needed
-				$object->$column = $this->resultSet->convertType($value);
+				$object->$column = $this->resultSet->convertType($value, $column);
 				$isPopulated = true;
 			}
 		}
