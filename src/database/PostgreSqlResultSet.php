@@ -11,7 +11,13 @@ class PostgreSqlResultSet extends ResultSetArray {
 	private $numRows;
 
 	/**
-	 * Caches the PostgreSQL type name of each column by column name, after the first conversion.
+	 * OID of PostgreSQL's built-in <code>bool</code> type. Built-in type OIDs are fixed across
+	 * PostgreSQL versions (see <code>pg_type.dat</code>).
+	 */
+	const BOOL_OID = 16;
+
+	/**
+	 * Caches the PostgreSQL type OID of each column by column name, after the first conversion.
 	 * @var array
 	 */
 	private $columnTypes;
@@ -88,28 +94,32 @@ class PostgreSqlResultSet extends ResultSetArray {
 	 * @return mixed         The value converted.
 	 */
 	public function convertType ($value, $column = null) {
-		if (($value === 't' || $value === 'f') && $this->getColumnType($column) === 'bool') {
+		if (($value === 't' || $value === 'f') && $this->getColumnType($column) === self::BOOL_OID) {
 			return $value === 't';
 		}
 		return $value;
 	}
 
 	/**
-	 * Returns the PostgreSQL type name of a column in this result set.
+	 * Returns the PostgreSQL type OID of a column in this result set.
+	 *
+	 * The OID is read with <code>pg_field_type_oid()</code>, which uses the type information
+	 * already sent with the result. <code>pg_field_type()</code> is avoided on purpose: to map OIDs
+	 * to names it queries the whole <code>pg_type</code> catalog, once per PHP request.
 	 *
 	 * Column types are looked up once and cached. If several columns share the same name (e.g. in
 	 * joins), the last one wins, matching which value <code>pg_fetch_assoc()</code> keeps in a row.
 	 *
 	 * @param string $column Name of the column.
-	 * @return string        The type name (e.g. 'bool', 'text', 'int4'), or <code>NULL</code> if the
-	 *                       result has no such column.
+	 * @return int           The type OID (e.g. 16 for 'bool'), or <code>NULL</code> if the result
+	 *                       has no such column.
 	 */
 	private function getColumnType ($column) {
 		if ($this->columnTypes === null) {
 			$this->columnTypes = array();
 			$numFields = pg_num_fields($this->result);
 			for ($i = 0; $i < $numFields; $i++) {
-				$this->columnTypes[pg_field_name($this->result, $i)] = pg_field_type($this->result, $i);
+				$this->columnTypes[pg_field_name($this->result, $i)] = (int) pg_field_type_oid($this->result, $i);
 			}
 		}
 		return $this->columnTypes[$column] ?? null;
